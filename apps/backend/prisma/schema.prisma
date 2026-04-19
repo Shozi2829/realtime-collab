@@ -1,0 +1,91 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id           String                 @id @default(cuid())
+  email        String                 @unique
+  name         String
+  passwordHash String
+  createdAt    DateTime               @default(now())
+  documents    Document[]             @relation("DocumentOwner")
+  permissions  DocumentPermission[]
+  versions     DocumentVersion[]
+  comments     Comment[]
+  attachments  Attachment[]
+}
+
+model Document {
+  id          String                 @id
+  title       String                 @default("Untitled document")
+  content     Bytes
+  owner       User?                  @relation("DocumentOwner", fields: [ownerId], references: [id], onDelete: SetNull)
+  ownerId     String?
+  createdAt   DateTime               @default(now())
+  updatedAt   DateTime               @updatedAt
+
+  permissions DocumentPermission[]
+  versions    DocumentVersion[]
+  comments    Comment[]
+  attachments Attachment[]
+
+  @@index([ownerId])
+}
+
+model DocumentPermission {
+  id         String   @id @default(cuid())
+  document   Document @relation(fields: [documentId], references: [id], onDelete: Cascade)
+  documentId String
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userId     String
+  role       String   // "EDITOR" | "VIEWER" (OWNER is implicit via Document.ownerId)
+  createdAt  DateTime @default(now())
+
+  @@unique([documentId, userId])
+  @@index([userId])
+}
+
+model DocumentVersion {
+  id         String   @id @default(cuid())
+  document   Document @relation(fields: [documentId], references: [id], onDelete: Cascade)
+  documentId String
+  snapshot   Bytes
+  label      String?  // optional user-provided label for manual saves
+  author     User?    @relation(fields: [authorId], references: [id], onDelete: SetNull)
+  authorId   String?
+  createdAt  DateTime @default(now())
+
+  @@index([documentId, createdAt])
+}
+
+model Comment {
+  id         String   @id @default(cuid())
+  document   Document @relation(fields: [documentId], references: [id], onDelete: Cascade)
+  documentId String
+  author     User     @relation(fields: [authorId], references: [id], onDelete: Cascade)
+  authorId   String
+  body       String
+  createdAt  DateTime @default(now())
+
+  @@index([documentId, createdAt])
+}
+
+model Attachment {
+  id           String   @id @default(cuid())
+  document     Document @relation(fields: [documentId], references: [id], onDelete: Cascade)
+  documentId   String
+  filename     String
+  mimeType     String
+  size         Int
+  storagePath  String   // relative to apps/backend/uploads/
+  uploader     User?    @relation(fields: [uploaderId], references: [id], onDelete: SetNull)
+  uploaderId   String?
+  createdAt    DateTime @default(now())
+
+  @@index([documentId, createdAt])
+}
